@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>丽人重点品类 · 分城市核心数据看板</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #F7F8FA;
+    --card: #FFFFFF;
+    --border: #E8ECF0;
+    --text: #1A1D23;
+    --text-secondary: #6B7280;
+    --text-tertiary: #9CA3AF;
+    --accent: #3B5BDB;
+    --accent-light: #EBF0FF;
+    --up: #2AA876;
+    --up-bg: #F0FFF7;
+    --down: #E8453C;
+    --down-bg: #FFF1F0;
+    --header-bg: #F1F3F5;
+    --hover-row: #F8F9FB;
+    --radius: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', 'Noto Sans SC', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 32px 48px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .header-left h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+  .header-left .subtitle {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+  .header-right {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    text-align: right;
+  }
+
+  /* Category Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    margin-bottom: 20px;
+  }
+  .tab {
+    flex: 1;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .tab:hover { background: var(--header-bg); }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(59,91,219,0.25);
+  }
+  .tab .tab-count {
+    font-size: 11px;
+    opacity: 0.7;
+    margin-left: 4px;
+  }
+
+  /* Summary Cards */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .summary-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .summary-card .label {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+  .summary-card .value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    font-family: 'DM Sans', monospace;
+  }
+  .summary-card .value.small { font-size: 18px; }
+  .summary-card .unit {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    font-weight: 400;
+    margin-left: 2px;
+  }
+
+  /* Chart Area */
+  .chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .chart-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .chart-card h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+
+  /* Data Table */
+  .table-wrap {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    overflow: hidden;
+  }
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+  }
+  .search-box input {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    width: 140px;
+    color: var(--text);
+  }
+  .search-box svg { color: var(--text-tertiary); }
+
+  .table-scroll {
+    overflow-x: auto;
+    max-height: 680px;
+    overflow-y: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  thead th {
+    background: var(--header-bg);
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  thead th:hover { background: #E5E7EB; }
+  thead th.sorted-asc::after { content: ' ↑'; color: var(--accent); }
+  thead th.sorted-desc::after { content: ' ↓'; color: var(--accent); }
+  thead th .sub-label {
+    display: block;
+    font-weight: 400;
+    font-size: 10px;
+    color: var(--text-tertiary);
+    text-transform: none;
+    letter-spacing: 0;
+    margin-top: 1px;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid #F1F3F5;
+    transition: background 0.1s;
+  }
+  tbody tr:hover { background: var(--hover-row); }
+  tbody td {
+    padding: 10px 14px;
+    white-space: nowrap;
+    font-family: 'DM Sans', 'Noto Sans SC', sans-serif;
+  }
+  .rank-cell {
+    width: 40px;
+    text-align: center;
+    color: var(--text-tertiary);
+    font-weight: 500;
+    font-size: 12px;
+  }
+  .rank-cell.top3 {
+    color: #fff;
+    font-weight: 700;
+    border-radius: 4px;
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    display: inline-block;
+    text-align: center;
+  }
+  .rank-1 { background: #3B5BDB; }
+  .rank-2 { background: #5C7CFA; }
+  .rank-3 { background: #748FFC; }
+
+  .city-cell {
+    font-weight: 600;
+    color: var(--text);
+    min-width: 80px;
+  }
+
+  .trend-cell {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .trend-up { color: var(--up); }
+  .trend-down { color: var(--down); }
+  .trend-flat { color: var(--text-tertiary); }
+
+  .metric-cell {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bar-bg {
+    width: 60px;
+    height: 6px;
+    background: #F1F3F5;
+    border-radius: 3px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+  .bar-fill.ctr { background: var(--accent); }
+  .bar-fill.cvr { background: #7C3AED; }
+  .bar-fill.rate { background: #F59E0B; }
+
+  .cpm-hint {
+    font-size: 10px;
+    color: var(--text-tertiary);
+    font-weight: 400;
+    margin-top: 1px;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 24px 0 0;
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .container { padding: 16px; }
+    .summary-row { grid-template-columns: repeat(4, 1fr); }
+    .chart-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .summary-row { grid-template-columns: repeat(2, 1fr); }
+    .tabs { flex-wrap: wrap; }
+  }
+
+  /* Loading */
+  .loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 400px;
+    color: var(--text-tertiary);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <h1>丽人重点品类 · 分城市核心数据</h1>
+      <div class="subtitle">2026年5月 · 按日均消耗降序排列</div>
+    </div>
+    <div class="header-right">
+      数据周期：5月全月<br>
+      更新时间：2026-06-03
+    </div>
+  </div>
+
+  <!-- Category Tabs -->
+  <div class="tabs" id="categoryTabs">
+    <button class="tab active" data-cat="淡斑">淡斑<span class="tab-count">100城</span></button>
+    <button class="tab" data-cat="纹眉">纹眉<span class="tab-count">100城</span></button>
+    <button class="tab" data-cat="眼袋">眼袋<span class="tab-count">100城</span></button>
+    <button class="tab" data-cat="抗衰">抗衰<span class="tab-count">100城</span></button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="summary-row" id="summaryRow"></div>
+
+  <!-- Charts -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>CTR × CVR 城市分布</h3>
+      <div id="chartBubble" style="height: 320px;"></div>
+    </div>
+    <div class="chart-card">
+      <h3>企微成本 vs 下单成本</h3>
+      <div id="chartCost" style="height: 320px;"></div>
+    </div>
+  </div>
+
+  <!-- Data Table -->
+  <div class="table-wrap">
+    <div class="table-header">
+      <h3 id="tableTitle">淡斑 · TOP 100 城市</h3>
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="searchInput" placeholder="搜索城市..." oninput="filterTable()">
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:50px;cursor:default">#</th>
+            <th data-sort="city">城市</th>
+            <th data-sort="spend_change">消耗趋势</th>
+            <th data-sort="cpm">千展成本<span class="sub-label">千次曝光成本</span></th>
+            <th data-sort="ctr">CTR<span class="sub-label">点击率</span></th>
+            <th data-sort="cvr">CVR<span class="sub-label">浅层转化率</span></th>
+            <th data-sort="wechat_cost">企微成本<span class="sub-label">加企微/人</span></th>
+            <th data-sort="order_cost">下单成本<span class="sub-label">元/单</span></th>
+            <th data-sort="order_rate">下定率<span class="sub-label">加企微后下定</span></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    数据来源：腾讯广告后台 · 丽人行业运营 · 仅供内部参考
+  </div>
+</div>
+
+<script>const CITY_DATA = {"淡斑":[{"city":"上海市","spend_change":12.4185,"cpm":112.1521,"ctr":1.7046,"cvr":0.396,"wechat_cost":233.1901,"order_cost":1661.2776,"order_rate":0.1404},{"city":"广州市","spend_change":-3.1111,"cpm":59.4097,"ctr":1.2608,"cvr":0.3817,"wechat_cost":232.1612,"order_cost":1234.441,"order_rate":0.1881},{"city":"成都市","spend_change":2.0524,"cpm":59.4946,"ctr":1.4094,"cvr":0.3757,"wechat_cost":222.352,"order_cost":1123.6625,"order_rate":0.1979},{"city":"重庆市","spend_change":9.206,"cpm":51.8282,"ctr":1.6488,"cvr":0.3054,"wechat_cost":197.5739,"order_cost":1029.3276,"order_rate":0.1919},{"city":"杭州市","spend_change":13.0175,"cpm":63.2134,"ctr":1.3446,"cvr":0.3599,"wechat_cost":205.9533,"order_cost":1306.3698,"order_rate":0.1577},{"city":"东莞市","spend_change":-1.4405,"cpm":40.0276,"ctr":0.9432,"cvr":0.2966,"wechat_cost":226.3148,"order_cost":1430.8777,"order_rate":0.1582},{"city":"长沙市","spend_change":5.9724,"cpm":49.7449,"ctr":1.0601,"cvr":0.427,"wechat_cost":236.9226,"order_cost":1099.0908,"order_rate":0.2156},{"city":"苏州市","spend_change":19.4814,"cpm":57.6912,"ctr":1.1612,"cvr":0.4772,"wechat_cost":209.3346,"order_cost":1041.173,"order_rate":0.2011},{"city":"武汉市","spend_change":4.272,"cpm":60.5983,"ctr":1.347,"cvr":0.3504,"wechat_cost":215.4154,"order_cost":1284.0797,"order_rate":0.1678},{"city":"西安市","spend_change":3.9817,"cpm":54.1062,"ctr":1.2176,"cvr":0.3414,"wechat_cost":204.1757,"order_cost":1301.6203,"order_rate":0.1569},{"city":"深圳市","spend_change":-1.4999,"cpm":63.7951,"ctr":1.2267,"cvr":0.3663,"wechat_cost":203.7447,"order_cost":1419.9068,"order_rate":0.1435},{"city":"北京市","spend_change":44.1331,"cpm":105.7321,"ctr":1.8569,"cvr":0.3743,"wechat_cost":196.323,"order_cost":1521.3105,"order_rate":0.129},{"city":"佛山市","spend_change":0.2913,"cpm":45.5368,"ctr":1.1147,"cvr":0.299,"wechat_cost":239.425,"order_cost":1366.0285,"order_rate":0.1753},{"city":"温州市","spend_change":15.5765,"cpm":46.6041,"ctr":1.3048,"cvr":0.3048,"wechat_cost":202.0574,"order_cost":1171.6968,"order_rate":0.1724},{"city":"南京市","spend_change":10.15,"cpm":63.518,"ctr":1.2689,"cvr":0.4059,"wechat_cost":227.906,"order_cost":1233.1456,"order_rate":0.1848},{"city":"昆明市","spend_change":8.856,"cpm":53.1254,"ctr":1.2601,"cvr":0.3298,"wechat_cost":256.0474,"order_cost":1278.3488,"order_rate":0.2003},{"city":"金华市","spend_change":16.7321,"cpm":47.2381,"ctr":1.1855,"cvr":0.3328,"wechat_cost":207.7743,"order_cost":1197.4608,"order_rate":0.1735},{"city":"宁波市","spend_change":15.078,"cpm":60.2224,"ctr":1.3669,"cvr":0.4445,"wechat_cost":195.4687,"order_cost":991.2319,"order_rate":0.1972},{"city":"无锡市","spend_change":10.3582,"cpm":60.4483,"ctr":1.2422,"cvr":0.5815,"wechat_cost":207.5007,"order_cost":836.8021,"order_rate":0.248},{"city":"南宁市","spend_change":3.7455,"cpm":41.7124,"ctr":1.3601,"cvr":0.2881,"wechat_cost":214.3938,"order_cost":1064.5994,"order_rate":0.2014},{"city":"中山市","spend_change":2.6931,"cpm":40.2109,"ctr":0.9735,"cvr":0.3018,"wechat_cost":230.2188,"order_cost":1368.7111,"order_rate":0.1682},{"city":"福州市","spend_change":38.4551,"cpm":66.4079,"ctr":1.5704,"cvr":0.3267,"wechat_cost":220.6125,"order_cost":1294.2305,"order_rate":0.1705},{"city":"泉州市","spend_change":75.8199,"cpm":44.1198,"ctr":1.3895,"cvr":0.2181,"wechat_cost":209.9774,"order_cost":1456.1887,"order_rate":0.1442},{"city":"常州市","spend_change":43.2572,"cpm":65.5377,"ctr":1.2715,"cvr":0.5016,"wechat_cost":245.0221,"order_cost":1027.6771,"order_rate":0.2384},{"city":"台州市","spend_change":13.493,"cpm":44.5602,"ctr":1.249,"cvr":0.3614,"wechat_cost":199.7388,"order_cost":987.1101,"order_rate":0.2023},{"city":"嘉兴市","spend_change":21.5292,"cpm":46.1469,"ctr":1.2127,"cvr":0.3243,"wechat_cost":191.0777,"order_cost":1173.2169,"order_rate":0.1629},{"city":"惠州市","spend_change":11.5317,"cpm":43.7863,"ctr":1.134,"cvr":0.3572,"wechat_cost":210.7688,"order_cost":1081.1144,"order_rate":0.195},{"city":"贵阳市","spend_change":5.3783,"cpm":47.4937,"ctr":1.1876,"cvr":0.3536,"wechat_cost":226.9778,"order_cost":1131.0879,"order_rate":0.2007},{"city":"海口市","spend_change":37.4577,"cpm":53.1519,"ctr":1.4802,"cvr":0.235,"wechat_cost":265.1418,"order_cost":1527.982,"order_rate":0.1735},{"city":"绍兴市","spend_change":10.4654,"cpm":49.3083,"ctr":1.2805,"cvr":0.3295,"wechat_cost":206.6618,"order_cost":1168.6098,"order_rate":0.1768},{"city":"青岛市","spend_change":42.7834,"cpm":75.0131,"ctr":1.6283,"cvr":0.5146,"wechat_cost":165.0014,"order_cost":895.263,"order_rate":0.1843},{"city":"南昌市","spend_change":29.3401,"cpm":53.4903,"ctr":1.6477,"cvr":0.1887,"wechat_cost":183.1871,"order_cost":1719.9735,"order_rate":0.1065},{"city":"柳州市","spend_change":13.6145,"cpm":36.3272,"ctr":1.3049,"cvr":0.2336,"wechat_cost":222.2349,"order_cost":1191.8487,"order_rate":0.1865},{"city":"济南市","spend_change":-14.1675,"cpm":67.7693,"ctr":1.3946,"cvr":0.5416,"wechat_cost":169.156,"order_cost":897.1861,"order_rate":0.1885},{"city":"江门市","spend_change":15.0708,"cpm":42.4958,"ctr":1.3852,"cvr":0.2838,"wechat_cost":201.2519,"order_cost":1080.938,"order_rate":0.1862},{"city":"南通市","spend_change":5.3401,"cpm":57.8559,"ctr":1.2026,"cvr":0.5439,"wechat_cost":199.7006,"order_cost":884.6112,"order_rate":0.2257},{"city":"沈阳市","spend_change":-13.2046,"cpm":65.6136,"ctr":1.9478,"cvr":0.4231,"wechat_cost":109.7564,"order_cost":796.1318,"order_rate":0.1379},{"city":"岳阳市","spend_change":-7.684,"cpm":39.4656,"ctr":1.1111,"cvr":0.3839,"wechat_cost":226.2867,"order_cost":925.2466,"order_rate":0.2446},{"city":"徐州市","spend_change":-3.0007,"cpm":41.8823,"ctr":1.0986,"cvr":0.3517,"wechat_cost":211.5935,"order_cost":1083.877,"order_rate":0.1952},{"city":"汕头市","spend_change":105.4223,"cpm":38.8093,"ctr":1.6484,"cvr":0.2304,"wechat_cost":185.3253,"order_cost":1021.6961,"order_rate":0.1814},{"city":"常德市","spend_change":2.9367,"cpm":39.9206,"ctr":1.1382,"cvr":0.3327,"wechat_cost":214.7566,"order_cost":1054.1272,"order_rate":0.2037},{"city":"湖州市","spend_change":27.6495,"cpm":43.0139,"ctr":1.2848,"cvr":0.2895,"wechat_cost":198.8321,"order_cost":1156.6389,"order_rate":0.1719},{"city":"珠海市","spend_change":6.2502,"cpm":61.0408,"ctr":1.3289,"cvr":0.3508,"wechat_cost":244.0226,"order_cost":1309.4147,"order_rate":0.1864},{"city":"湛江市","spend_change":15.1831,"cpm":38.2692,"ctr":1.3229,"cvr":0.2528,"wechat_cost":219.7253,"order_cost":1144.2617,"order_rate":0.192},{"city":"合肥市","spend_change":8.521,"cpm":57.4172,"ctr":1.5483,"cvr":0.2539,"wechat_cost":158.7042,"order_cost":1460.5505,"order_rate":0.1087},{"city":"石家庄市","spend_change":128.0353,"cpm":50.1199,"ctr":1.0747,"cvr":0.464,"wechat_cost":176.5662,"order_cost":1004.9716,"order_rate":0.1757},{"city":"荆州市","spend_change":6.3943,"cpm":41.6385,"ctr":1.205,"cvr":0.3666,"wechat_cost":210.3847,"order_cost":942.4666,"order_rate":0.2232},{"city":"厦门市","spend_change":-11.0565,"cpm":51.9343,"ctr":1.5685,"cvr":0.3132,"wechat_cost":152.6796,"order_cost":1057.1469,"order_rate":0.1444},{"city":"桂林市","spend_change":10.532,"cpm":39.9644,"ctr":1.2126,"cvr":0.3541,"wechat_cost":190.1164,"order_cost":930.8047,"order_rate":0.2042},{"city":"兰州市","spend_change":122.7105,"cpm":55.2991,"ctr":1.3885,"cvr":0.3171,"wechat_cost":167.7659,"order_cost":1255.9565,"order_rate":0.1336},{"city":"泰州市","spend_change":7.3055,"cpm":53.8934,"ctr":1.1637,"cvr":0.4762,"wechat_cost":205.8818,"order_cost":972.5886,"order_rate":0.2117},{"city":"株洲市","spend_change":1.7777,"cpm":36.9707,"ctr":1.0879,"cvr":0.3418,"wechat_cost":221.5034,"order_cost":994.267,"order_rate":0.2228},{"city":"绵阳市","spend_change":9.5284,"cpm":41.1818,"ctr":1.3097,"cvr":0.3032,"wechat_cost":203.8082,"order_cost":1036.9759,"order_rate":0.1965},{"city":"唐山市","spend_change":776.0195,"cpm":60.7813,"ctr":1.5099,"cvr":0.802,"wechat_cost":139.2034,"order_cost":501.9086,"order_rate":0.2773},{"city":"娄底市","spend_change":-2.7045,"cpm":33.2442,"ctr":1.0717,"cvr":0.2967,"wechat_cost":243.1338,"order_cost":1045.4751,"order_rate":0.2326},{"city":"郑州市","spend_change":26.1577,"cpm":90.2924,"ctr":2.3837,"cvr":0.3951,"wechat_cost":104.4995,"order_cost":958.7927,"order_rate":0.109},{"city":"郴州市","spend_change":-2.9317,"cpm":33.8124,"ctr":1.1344,"cvr":0.3046,"wechat_cost":225.7506,"order_cost":978.5525,"order_rate":0.2307},{"city":"扬州市","spend_change":1.9822,"cpm":52.515,"ctr":1.1891,"cvr":0.534,"wechat_cost":203.3,"order_cost":826.9831,"order_rate":0.2458},{"city":"湘潭市","spend_change":4.7379,"cpm":38.8564,"ctr":1.0824,"cvr":0.3094,"wechat_cost":219.3363,"order_cost":1160.1167,"order_rate":0.1891},{"city":"上饶市","spend_change":16.8707,"cpm":36.1872,"ctr":1.2885,"cvr":0.2997,"wechat_cost":192.8024,"order_cost":937.1273,"order_rate":0.2057},{"city":"衡阳市","spend_change":-2.5817,"cpm":41.4851,"ctr":1.1288,"cvr":0.4017,"wechat_cost":218.7692,"order_cost":914.8529,"order_rate":0.2391},{"city":"邵阳市","spend_change":5.3673,"cpm":36.71,"ctr":1.1002,"cvr":0.3431,"wechat_cost":225.9241,"order_cost":972.6225,"order_rate":0.2323},{"city":"宜昌市","spend_change":-0.5227,"cpm":41.0342,"ctr":1.1956,"cvr":0.3747,"wechat_cost":228.0837,"order_cost":916.0435,"order_rate":0.249},{"city":"遵义市","spend_change":14.8425,"cpm":35.363,"ctr":1.3505,"cvr":0.3297,"wechat_cost":208.1075,"order_cost":794.1912,"order_rate":0.262},{"city":"镇江市","spend_change":9.6547,"cpm":52.1179,"ctr":1.265,"cvr":0.4319,"wechat_cost":214.9947,"order_cost":953.9809,"order_rate":0.2254},{"city":"清远市","spend_change":0.7857,"cpm":37.1497,"ctr":1.2157,"cvr":0.3329,"wechat_cost":223.3687,"order_cost":917.9795,"order_rate":0.2433},{"city":"襄阳市","spend_change":-13.6801,"cpm":40.382,"ctr":1.1357,"cvr":0.353,"wechat_cost":193.9594,"order_cost":1007.3082,"order_rate":0.1926},{"city":"益阳市","spend_change":6.3778,"cpm":37.1266,"ctr":1.1367,"cvr":0.3348,"wechat_cost":230.4732,"order_cost":975.4913,"order_rate":0.2363},{"city":"西宁市","spend_change":38.7916,"cpm":47.3492,"ctr":1.0501,"cvr":0.3508,"wechat_cost":177.5601,"order_cost":1285.3566,"order_rate":0.1381},{"city":"咸阳市","spend_change":15.5955,"cpm":42.8415,"ctr":1.147,"cvr":0.2766,"wechat_cost":195.1436,"order_cost":1350.3939,"order_rate":0.1445},{"city":"阜阳市","spend_change":-1.1165,"cpm":29.4979,"ctr":1.0727,"cvr":0.2585,"wechat_cost":208.3394,"order_cost":1063.8608,"order_rate":0.1958},{"city":"哈尔滨市","spend_change":11.7475,"cpm":54.2654,"ctr":2.157,"cvr":0.4642,"wechat_cost":79.9105,"order_cost":541.9822,"order_rate":0.1474},{"city":"南充市","spend_change":-7.8659,"cpm":36.2084,"ctr":1.2736,"cvr":0.3247,"wechat_cost":187.0939,"order_cost":875.6333,"order_rate":0.2137},{"city":"芜湖市","spend_change":26.136,"cpm":45.3493,"ctr":1.2706,"cvr":0.3586,"wechat_cost":198.8665,"order_cost":995.3962,"order_rate":0.1998},{"city":"太原市","spend_change":190.6374,"cpm":71.1732,"ctr":1.4583,"cvr":0.5692,"wechat_cost":126.28,"order_cost":857.4061,"order_rate":0.1473},{"city":"怀化市","spend_change":3.8552,"cpm":34.6913,"ctr":1.2699,"cvr":0.2263,"wechat_cost":213.0813,"order_cost":1206.9933,"order_rate":0.1765},{"city":"九江市","spend_change":14.2469,"cpm":41.0272,"ctr":1.2318,"cvr":0.348,"wechat_cost":207.4354,"order_cost":957.0563,"order_rate":0.2167},{"city":"宜宾市","spend_change":0.1687,"cpm":35.3497,"ctr":1.2884,"cvr":0.2894,"wechat_cost":213.0541,"order_cost":947.9198,"order_rate":0.2248},{"city":"泸州市","spend_change":0.6452,"cpm":37.9209,"ctr":1.3973,"cvr":0.2606,"wechat_cost":215.7325,"order_cost":1041.3755,"order_rate":0.2072},{"city":"连云港市","spend_change":14.9189,"cpm":45.2236,"ctr":1.1505,"cvr":0.3741,"wechat_cost":227.7398,"order_cost":1050.7743,"order_rate":0.2167},{"city":"乐山市","spend_change":17.7967,"cpm":42.4327,"ctr":1.1482,"cvr":0.4278,"wechat_cost":186.404,"order_cost":863.9677,"order_rate":0.2158},{"city":"潍坊市","spend_change":-2.5601,"cpm":51.8677,"ctr":1.2055,"cvr":0.4315,"wechat_cost":225.3567,"order_cost":997.2035,"order_rate":0.226},{"city":"肇庆市","spend_change":39.5928,"cpm":36.5607,"ctr":1.35,"cvr":0.2326,"wechat_cost":182.3125,"order_cost":1164.4048,"order_rate":0.1566},{"city":"三亚市","spend_change":91.7403,"cpm":55.6768,"ctr":1.5084,"cvr":0.2401,"wechat_cost":136.5909,"order_cost":1536.9794,"order_rate":0.0889},{"city":"茂名市","spend_change":9.6147,"cpm":36.1901,"ctr":1.1466,"cvr":0.385,"wechat_cost":212.98,"order_cost":819.9179,"order_rate":0.2598},{"city":"玉林市","spend_change":31.3377,"cpm":28.6396,"ctr":1.1179,"cvr":0.2098,"wechat_cost":174.8881,"order_cost":1221.3727,"order_rate":0.1432},{"city":"漳州市","spend_change":81.7002,"cpm":46.7312,"ctr":1.2945,"cvr":0.3416,"wechat_cost":220.6905,"order_cost":1056.828,"order_rate":0.2088},{"city":"六安市","spend_change":2.3388,"cpm":33.4545,"ctr":1.1656,"cvr":0.2716,"wechat_cost":202.3619,"order_cost":1056.618,"order_rate":0.1915},{"city":"黄冈市","spend_change":-8.3978,"cpm":38.4597,"ctr":1.2339,"cvr":0.2876,"wechat_cost":200.5183,"order_cost":1083.7174,"order_rate":0.185},{"city":"乌鲁木齐市","spend_change":-0.8162,"cpm":46.6457,"ctr":1.1722,"cvr":0.5207,"wechat_cost":129.8326,"order_cost":764.1776,"order_rate":0.1699},{"city":"十堰市","spend_change":3.7221,"cpm":39.3104,"ctr":1.0368,"cvr":0.3072,"wechat_cost":190.2845,"order_cost":1234.3235,"order_rate":0.1542},{"city":"丽水市","spend_change":59.1645,"cpm":74.7147,"ctr":1.9594,"cvr":0.4849,"wechat_cost":164.5128,"order_cost":786.3153,"order_rate":0.2092},{"city":"香港未知","spend_change":28.0133,"cpm":69.819,"ctr":1.9666,"cvr":0.2781,"wechat_cost":192.1043,"order_cost":1276.5064,"order_rate":0.1505},{"city":"永州市","spend_change":7.5369,"cpm":35.4427,"ctr":1.0777,"cvr":0.3809,"wechat_cost":216.5485,"order_cost":863.453,"order_rate":0.2508},{"city":"北海市","spend_change":-2.4481,"cpm":41.4392,"ctr":1.0949,"cvr":0.4143,"wechat_cost":229.1301,"order_cost":913.4447,"order_rate":0.2508},{"city":"滁州市","spend_change":18.5487,"cpm":37.4416,"ctr":1.2377,"cvr":0.3915,"wechat_cost":175.6212,"order_cost":772.7332,"order_rate":0.2273},{"city":"盐城市","spend_change":59.2399,"cpm":59.6938,"ctr":2.0872,"cvr":0.408,"wechat_cost":124.1993,"order_cost":700.9331,"order_rate":0.1772},{"city":"淮安市","spend_change":-18.3883,"cpm":54.1837,"ctr":1.5661,"cvr":0.3233,"wechat_cost":174.7566,"order_cost":1070.0262,"order_rate":0.1633},{"city":"德阳市","spend_change":39.2052,"cpm":45.5163,"ctr":1.586,"cvr":0.2285,"wechat_cost":172.3614,"order_cost":1256.0199,"order_rate":0.1372},{"city":"银川市","spend_change":-2.5732,"cpm":48.1367,"ctr":1.2727,"cvr":0.3435,"wechat_cost":159.6981,"order_cost":1101.0766,"order_rate":0.145}],"纹眉":[{"city":"上海市","spend_change":-28.5561,"cpm":85.8614,"ctr":2.7504,"cvr":0.2393,"wechat_cost":265.0061,"order_cost":1304.792,"order_rate":0.2031},{"city":"广州市","spend_change":7.0793,"cpm":54.7386,"ctr":2.1709,"cvr":0.2223,"wechat_cost":212.4377,"order_cost":1134.2777,"order_rate":0.1873},{"city":"深圳市","spend_change":2.6102,"cpm":57.6291,"ctr":1.7153,"cvr":0.3012,"wechat_cost":205.222,"order_cost":1115.4775,"order_rate":0.184},{"city":"北京市","spend_change":-15.1846,"cpm":65.3713,"ctr":2.6326,"cvr":0.2321,"wechat_cost":189.0214,"order_cost":1069.7237,"order_rate":0.1767},{"city":"成都市","spend_change":-0.8366,"cpm":57.951,"ctr":2.248,"cvr":0.2533,"wechat_cost":196.5419,"order_cost":1017.7866,"order_rate":0.1931},{"city":"重庆市","spend_change":-17.7749,"cpm":46.2024,"ctr":1.9608,"cvr":0.2256,"wechat_cost":187.3368,"order_cost":1044.3094,"order_rate":0.1794},{"city":"天津市","spend_change":-7.1555,"cpm":46.6171,"ctr":2.2531,"cvr":0.2058,"wechat_cost":173.7377,"order_cost":1005.2451,"order_rate":0.1728},{"city":"东莞市","spend_change":24.3638,"cpm":46.8409,"ctr":1.4994,"cvr":0.2596,"wechat_cost":168.4425,"order_cost":1203.564,"order_rate":0.14},{"city":"佛山市","spend_change":2.7017,"cpm":54.1536,"ctr":1.7743,"cvr":0.3017,"wechat_cost":191.1206,"order_cost":1011.574,"order_rate":0.1889},{"city":"武汉市","spend_change":-6.2442,"cpm":56.6153,"ctr":2.4706,"cvr":0.2757,"wechat_cost":177.384,"order_cost":831.2628,"order_rate":0.2134},{"city":"西安市","spend_change":31.6495,"cpm":105.4022,"ctr":1.5875,"cvr":0.6037,"wechat_cost":189.2255,"order_cost":1099.7198,"order_rate":0.1721},{"city":"福州市","spend_change":18.6616,"cpm":45.5924,"ctr":2.015,"cvr":0.2276,"wechat_cost":183.3582,"order_cost":994.0952,"order_rate":0.1844},{"city":"苏州市","spend_change":-26.8202,"cpm":60.1715,"ctr":2.2014,"cvr":0.2982,"wechat_cost":173.3222,"order_cost":916.4552,"order_rate":0.1891},{"city":"宁波市","spend_change":-0.5772,"cpm":40.9287,"ctr":1.9025,"cvr":0.2111,"wechat_cost":190.5996,"order_cost":1019.1687,"order_rate":0.187},{"city":"惠州市","spend_change":-11.3531,"cpm":40.8045,"ctr":1.3679,"cvr":0.2632,"wechat_cost":189.0713,"order_cost":1133.4874,"order_rate":0.1668},{"city":"昆明市","spend_change":-3.6663,"cpm":40.7912,"ctr":1.9187,"cvr":0.2314,"wechat_cost":173.6671,"order_cost":918.897,"order_rate":0.189},{"city":"沈阳市","spend_change":49.7082,"cpm":88.3471,"ctr":1.9184,"cvr":0.6229,"wechat_cost":134.867,"order_cost":739.3602,"order_rate":0.1824},{"city":"温州市","spend_change":3.9372,"cpm":47.0196,"ctr":1.9132,"cvr":0.2744,"wechat_cost":144.3718,"order_cost":895.7328,"order_rate":0.1612},{"city":"无锡市","spend_change":-10.2549,"cpm":48.1659,"ctr":2.3438,"cvr":0.2043,"wechat_cost":202.159,"order_cost":1005.7909,"order_rate":0.201},{"city":"贵阳市","spend_change":-3.3716,"cpm":46.4672,"ctr":2.0421,"cvr":0.2251,"wechat_cost":166.9541,"order_cost":1010.7223,"order_rate":0.1652},{"city":"南宁市","spend_change":-3.3808,"cpm":36.9197,"ctr":2.8814,"cvr":0.1488,"wechat_cost":165.8131,"order_cost":861.0977,"order_rate":0.1926},{"city":"金华市","spend_change":-19.6794,"cpm":38.3687,"ctr":1.384,"cvr":0.2519,"wechat_cost":183.93,"order_cost":1100.6374,"order_rate":0.1671},{"city":"珠海市","spend_change":-0.5941,"cpm":53.9073,"ctr":2.0145,"cvr":0.3092,"wechat_cost":181.7953,"order_cost":865.5801,"order_rate":0.21},{"city":"中山市","spend_change":-12.2192,"cpm":49.521,"ctr":1.2207,"cvr":0.3344,"wechat_cost":166.7626,"order_cost":1213.2363,"order_rate":0.1375},{"city":"济南市","spend_change":-3.4957,"cpm":79.7786,"ctr":1.4921,"cvr":0.4615,"wechat_cost":159.1534,"order_cost":1158.5217,"order_rate":0.1374},{"city":"合肥市","spend_change":-17.224,"cpm":61.8271,"ctr":1.4711,"cvr":0.4331,"wechat_cost":165.9657,"order_cost":970.4558,"order_rate":0.171},{"city":"泉州市","spend_change":-6.0295,"cpm":42.3315,"ctr":1.8503,"cvr":0.2546,"wechat_cost":150.8657,"order_cost":898.6347,"order_rate":0.1679},{"city":"常州市","spend_change":-25.8456,"cpm":50.3622,"ctr":2.2104,"cvr":0.3246,"wechat_cost":165.6762,"order_cost":701.8084,"order_rate":0.2361},{"city":"郑州市","spend_change":14.299,"cpm":65.6018,"ctr":2.5241,"cvr":0.361,"wechat_cost":115.2144,"order_cost":719.9019,"order_rate":0.16},{"city":"乌鲁木齐市","spend_change":-12.8549,"cpm":31.4402,"ctr":1.7119,"cvr":0.2638,"wechat_cost":154.1612,"order_cost":696.1804,"order_rate":0.2214},{"city":"嘉兴市","spend_change":-0.6151,"cpm":45.3508,"ctr":1.5697,"cvr":0.2962,"wechat_cost":172.8616,"order_cost":975.4335,"order_rate":0.1772},{"city":"台州市","spend_change":35.0599,"cpm":41.9379,"ctr":1.7309,"cvr":0.2844,"wechat_cost":138.3968,"order_cost":852.0056,"order_rate":0.1624},{"city":"太原市","spend_change":77.929,"cpm":79.6056,"ctr":1.8936,"cvr":0.4125,"wechat_cost":140.6444,"order_cost":1019.0086,"order_rate":0.138},{"city":"绍兴市","spend_change":-7.6111,"cpm":43.5464,"ctr":2.1124,"cvr":0.2426,"wechat_cost":190.3068,"order_cost":849.6376,"order_rate":0.224},{"city":"长沙市","spend_change":2238.4707,"cpm":97.0663,"ctr":1.4723,"cvr":0.7009,"wechat_cost":149.3763,"order_cost":940.6671,"order_rate":0.1588},{"city":"厦门市","spend_change":173.2409,"cpm":55.8503,"ctr":1.8722,"cvr":0.405,"wechat_cost":163.5415,"order_cost":736.5338,"order_rate":0.222},{"city":"青岛市","spend_change":-15.4768,"cpm":82.4868,"ctr":2.0646,"cvr":0.571,"wechat_cost":114.4665,"order_cost":699.6964,"order_rate":0.1636},{"city":"杭州市","spend_change":-38.57,"cpm":87.8739,"ctr":1.975,"cvr":0.4453,"wechat_cost":166.2281,"order_cost":999.1955,"order_rate":0.1664},{"city":"抚顺市","spend_change":136805.1994,"cpm":73.6149,"ctr":3.5866,"cvr":0.4648,"wechat_cost":88.31,"order_cost":441.5499,"order_rate":0.2},{"city":"西宁市","spend_change":-19.8034,"cpm":49.7898,"ctr":0.9959,"cvr":0.4949,"wechat_cost":240.064,"order_cost":1010.1396,"order_rate":0.2377},{"city":"南通市","spend_change":-8.2752,"cpm":47.6803,"ctr":2.3514,"cvr":0.2661,"wechat_cost":146.6294,"order_cost":762.1675,"order_rate":0.1924},{"city":"汕头市","spend_change":9.1845,"cpm":46.4686,"ctr":1.5853,"cvr":0.3163,"wechat_cost":166.5705,"order_cost":926.8153,"order_rate":0.1797},{"city":"柳州市","spend_change":-2.391,"cpm":38.354,"ctr":2.0742,"cvr":0.2469,"wechat_cost":196.5734,"order_cost":749.0482,"order_rate":0.2624},{"city":"揭阳市","spend_change":28.4381,"cpm":25.0313,"ctr":1.8202,"cvr":0.1452,"wechat_cost":145.2974,"order_cost":947.3392,"order_rate":0.1534},{"city":"兰州市","spend_change":-6.3638,"cpm":73.1926,"ctr":1.4592,"cvr":0.3515,"wechat_cost":178.8173,"order_cost":1426.8892,"order_rate":0.1253},{"city":"江门市","spend_change":-12.9875,"cpm":34.6779,"ctr":2.1042,"cvr":0.2015,"wechat_cost":163.2084,"order_cost":818.0322,"order_rate":0.1995},{"city":"梅州市","spend_change":2054.8769,"cpm":77.9324,"ctr":1.4854,"cvr":0.6747,"wechat_cost":207.3645,"order_cost":777.6169,"order_rate":0.2667},{"city":"临沂市","spend_change":160.6227,"cpm":63.3247,"ctr":1.7428,"cvr":0.4402,"wechat_cost":101.7211,"order_cost":825.3572,"order_rate":0.1232},{"city":"大庆市","spend_change":22.7359,"cpm":57.4954,"ctr":1.5392,"cvr":0.4345,"wechat_cost":134.5589,"order_cost":859.6821,"order_rate":0.1565},{"city":"遵义市","spend_change":-3.8901,"cpm":35.3098,"ctr":2.1473,"cvr":0.2022,"wechat_cost":143.9985,"order_cost":813.287,"order_rate":0.1771},{"city":"韶关市","spend_change":15.5194,"cpm":58.6265,"ctr":1.0641,"cvr":0.5263,"wechat_cost":265.4122,"order_cost":1046.9037,"order_rate":0.2535},{"city":"赣州市","spend_change":3.1218,"cpm":48.6531,"ctr":1.3069,"cvr":0.3356,"wechat_cost":152.7891,"order_cost":1109.2489,"order_rate":0.1377},{"city":"襄阳市","spend_change":-3.5235,"cpm":38.0547,"ctr":1.6895,"cvr":0.1614,"wechat_cost":185.7522,"order_cost":1395.5231,"order_rate":0.1331},{"city":"淄博市","spend_change":21.7369,"cpm":70.7339,"ctr":1.6572,"cvr":0.3932,"wechat_cost":169.9559,"order_cost":1085.6365,"order_rate":0.1565},{"city":"绵阳市","spend_change":-9.1221,"cpm":42.8627,"ctr":2.308,"cvr":0.2102,"wechat_cost":157.0121,"order_cost":883.5256,"order_rate":0.1777},{"city":"湖州市","spend_change":-26.2926,"cpm":34.754,"ctr":1.0458,"cvr":0.2869,"wechat_cost":188.8584,"order_cost":1158.3318,"order_rate":0.163},{"city":"荆州市","spend_change":1.7109,"cpm":42.6962,"ctr":2.0221,"cvr":0.2611,"wechat_cost":178.7662,"order_cost":808.7041,"order_rate":0.2211},{"city":"肇庆市","spend_change":-7.5395,"cpm":29.718,"ctr":1.9724,"cvr":0.1601,"wechat_cost":184.8245,"order_cost":941.236,"order_rate":0.1964},{"city":"长春市","spend_change":43.1505,"cpm":90.3114,"ctr":2.1168,"cvr":0.3968,"wechat_cost":87.4325,"order_cost":1075.2341,"order_rate":0.0813},{"city":"潮州市","spend_change":14.3969,"cpm":38.8975,"ctr":1.0696,"cvr":0.2837,"wechat_cost":207.4026,"order_cost":1281.6416,"order_rate":0.1618},{"city":"银川市","spend_change":106.0055,"cpm":62.4766,"ctr":1.8708,"cvr":0.5226,"wechat_cost":118.9167,"order_cost":638.9791,"order_rate":0.1861},{"city":"齐齐哈尔市","spend_change":11.038,"cpm":62.3783,"ctr":2.3365,"cvr":0.2621,"wechat_cost":113.4578,"order_cost":1018.7063,"order_rate":0.1114},{"city":"莆田市","spend_change":87.1457,"cpm":49.8751,"ctr":1.3408,"cvr":0.3662,"wechat_cost":197.1552,"order_cost":1015.7781,"order_rate":0.1941},{"city":"宁德市","spend_change":-21.9126,"cpm":29.7982,"ctr":1.4674,"cvr":0.21,"wechat_cost":191.8118,"order_cost":967.051,"order_rate":0.1983},{"city":"宜昌市","spend_change":-6.3171,"cpm":38.1818,"ctr":2.2804,"cvr":0.1798,"wechat_cost":161.9699,"order_cost":931.3267,"order_rate":0.1739},{"city":"德州市","spend_change":-4.3227,"cpm":51.0618,"ctr":0.9387,"cvr":0.431,"wechat_cost":255.3281,"order_cost":1262.0501,"order_rate":0.2023},{"city":"舟山市","spend_change":-14.0767,"cpm":48.5132,"ctr":1.9487,"cvr":0.2533,"wechat_cost":200.2247,"order_cost":982.9213,"order_rate":0.2037},{"city":"大连市","spend_change":63.1992,"cpm":51.0768,"ctr":2.5137,"cvr":0.421,"wechat_cost":1590.7658,"order_cost":482.5919,"order_rate":3.2963},{"city":"孝感市","spend_change":-10.6136,"cpm":38.7717,"ctr":2.0656,"cvr":0.2136,"wechat_cost":141.0796,"order_cost":878.8081,"order_rate":0.1605},{"city":"阳江市","spend_change":-20.3998,"cpm":28.1662,"ctr":1.5221,"cvr":0.1721,"wechat_cost":202.6189,"order_cost":1075.439,"order_rate":0.1884},{"city":"咸阳市","spend_change":-2.695,"cpm":67.3968,"ctr":1.5823,"cvr":0.4052,"wechat_cost":179.8321,"order_cost":1051.326,"order_rate":0.1711},{"city":"济宁市","spend_change":3.6548,"cpm":51.044,"ctr":1.5445,"cvr":0.1895,"wechat_cost":177.6343,"order_cost":1744.0459,"order_rate":0.1019},{"city":"十堰市","spend_change":-9.0888,"cpm":34.7332,"ctr":1.8412,"cvr":0.2118,"wechat_cost":167.4921,"order_cost":890.5677,"order_rate":0.1881},{"city":"南京市","spend_change":-34.9638,"cpm":137.6083,"ctr":1.4057,"cvr":0.6472,"wechat_cost":202.7893,"order_cost":1512.4698,"order_rate":0.1341},{"city":"威海市","spend_change":-6.2325,"cpm":70.3849,"ctr":1.8489,"cvr":0.5732,"wechat_cost":119.9476,"order_cost":664.1545,"order_rate":0.1806},{"city":"泸州市","spend_change":-11.8556,"cpm":39.186,"ctr":2.3351,"cvr":0.174,"wechat_cost":160.0494,"order_cost":964.6218,"order_rate":0.1659},{"city":"清远市","spend_change":-0.7276,"cpm":35.0893,"ctr":2.2092,"cvr":0.2135,"wechat_cost":168.9516,"order_cost":744.1058,"order_rate":0.2271},{"city":"松原市","spend_change":5114.5431,"cpm":62.4556,"ctr":2.6594,"cvr":0.7608,"wechat_cost":75.0098,"order_cost":308.6687,"order_rate":0.243},{"city":"漳州市","spend_change":-30.9727,"cpm":23.8872,"ctr":1.1589,"cvr":0.1955,"wechat_cost":185.0751,"order_cost":1054.367,"order_rate":0.1755},{"city":"德阳市","spend_change":23.3591,"cpm":57.561,"ctr":1.2959,"cvr":0.4611,"wechat_cost":198.1814,"order_cost":963.3819,"order_rate":0.2057},{"city":"茂名市","spend_change":-5.306,"cpm":30.6275,"ctr":2.1622,"cvr":0.1312,"wechat_cost":161.4179,"order_cost":1079.4822,"order_rate":0.1495},{"city":"徐州市","spend_change":52.3541,"cpm":86.6271,"ctr":1.9553,"cvr":0.4645,"wechat_cost":140.1464,"order_cost":953.7741,"order_rate":0.1469},{"city":"盐城市","spend_change":9.7685,"cpm":89.4151,"ctr":1.7478,"cvr":1.0286,"wechat_cost":143.9184,"order_cost":497.3649,"order_rate":0.2894},{"city":"宜宾市","spend_change":-13.866,"cpm":37.3884,"ctr":2.0473,"cvr":0.1794,"wechat_cost":167.0647,"order_cost":1018.0508,"order_rate":0.1641},{"city":"九江市","spend_change":-16.2237,"cpm":56.9966,"ctr":1.4052,"cvr":0.5742,"wechat_cost":147.1657,"order_cost":706.3954,"order_rate":0.2083},{"city":"河源市","spend_change":-10.9575,"cpm":30.8409,"ctr":1.7288,"cvr":0.245,"wechat_cost":193.5458,"order_cost":728.1009,"order_rate":0.2658},{"city":"朝阳市","spend_change":46.4662,"cpm":44.9868,"ctr":1.9704,"cvr":0.5302,"wechat_cost":70.4502,"order_cost":430.639,"order_rate":0.1636},{"city":"镇江市","spend_change":-33.5731,"cpm":62.7898,"ctr":2.0023,"cvr":0.562,"wechat_cost":120.0531,"order_cost":558.0244,"order_rate":0.2151},{"city":"扬州市","spend_change":23.2482,"cpm":114.4898,"ctr":1.7342,"cvr":0.5044,"wechat_cost":160.1298,"order_cost":1308.8872,"order_rate":0.1223},{"city":"芜湖市","spend_change":-25.1351,"cpm":58.2371,"ctr":1.51,"cvr":0.4694,"wechat_cost":150.9044,"order_cost":821.5906,"order_rate":0.1837},{"city":"黄冈市","spend_change":-13.414,"cpm":48.3714,"ctr":1.5969,"cvr":0.3391,"wechat_cost":117.9135,"order_cost":893.2841,"order_rate":0.132},{"city":"蚌埠市","spend_change":-18.2303,"cpm":54.8635,"ctr":1.3337,"cvr":0.4113,"wechat_cost":148.72,"order_cost":1000.0137,"order_rate":0.1487},{"city":"海口市","spend_change":225.1962,"cpm":114.9768,"ctr":2.0527,"cvr":0.6492,"wechat_cost":186.0851,"order_cost":862.7584,"order_rate":0.2157},{"city":"巴音郭楞蒙古自治州","spend_change":-4.2678,"cpm":26.6594,"ctr":1.3237,"cvr":0.2246,"wechat_cost":168.132,"order_cost":896.7039,"order_rate":0.1875},{"city":"吴忠市","spend_change":63.6331,"cpm":45.7796,"ctr":2.2533,"cvr":0.5422,"wechat_cost":66.012,"order_cost":374.6876,"order_rate":0.1762},{"city":"宝鸡市","spend_change":43.1259,"cpm":59.885,"ctr":1.8946,"cvr":0.2139,"wechat_cost":124.8569,"order_cost":1477.4729,"order_rate":0.0845},{"city":"恩施土家族苗族自治州","spend_change":-26.2527,"cpm":36.8371,"ctr":1.4397,"cvr":0.36,"wechat_cost":130.1978,"order_cost":710.8094,"order_rate":0.1832},{"city":"石嘴山市","spend_change":2.6921,"cpm":46.9799,"ctr":1.0472,"cvr":0.4265,"wechat_cost":217.334,"order_cost":1051.8964,"order_rate":0.2066},{"city":"巴彦淖尔市","spend_change":46.8785,"cpm":47.3499,"ctr":2.0909,"cvr":0.3195,"wechat_cost":105.7407,"order_cost":708.7486,"order_rate":0.1492},{"city":"香港未知","spend_change":-31.5459,"cpm":51.8839,"ctr":2.2439,"cvr":0.3969,"wechat_cost":140.9352,"order_cost":582.5322,"order_rate":0.2419}],"眼袋":[{"city":"上海市","spend_change":-10.9893,"cpm":82.4388,"ctr":1.8364,"cvr":0.4295,"wechat_cost":169.7838,"order_cost":1045.3095,"order_rate":0.1624},{"city":"北京市","spend_change":29.2152,"cpm":64.3102,"ctr":2.0172,"cvr":0.1395,"wechat_cost":620.2483,"order_cost":2284.8077,"order_rate":0.2715},{"city":"深圳市","spend_change":3.2497,"cpm":56.5084,"ctr":1.0581,"cvr":0.4541,"wechat_cost":195.3904,"order_cost":1176.0941,"order_rate":0.1661},{"city":"成都市","spend_change":-2.9753,"cpm":70.1471,"ctr":1.4326,"cvr":0.4367,"wechat_cost":179.3864,"order_cost":1121.1651,"order_rate":0.16},{"city":"重庆市","spend_change":2.9895,"cpm":63.0546,"ctr":1.4621,"cvr":0.3661,"wechat_cost":161.3517,"order_cost":1177.9958,"order_rate":0.137},{"city":"杭州市","spend_change":-3.2344,"cpm":61.767,"ctr":1.5303,"cvr":0.3265,"wechat_cost":174.4252,"order_cost":1236.2246,"order_rate":0.1411},{"city":"广州市","spend_change":-3.4974,"cpm":52.4085,"ctr":1.2416,"cvr":0.4175,"wechat_cost":186.5487,"order_cost":1011.0806,"order_rate":0.1845},{"city":"武汉市","spend_change":-10.948,"cpm":65.2063,"ctr":1.6914,"cvr":0.3403,"wechat_cost":164.4382,"order_cost":1132.8824,"order_rate":0.1452},{"city":"温州市","spend_change":-11.5279,"cpm":53.7673,"ctr":1.4566,"cvr":0.3113,"wechat_cost":143.1895,"order_cost":1185.751,"order_rate":0.1208},{"city":"长沙市","spend_change":-5.4496,"cpm":56.0367,"ctr":1.2852,"cvr":0.4378,"wechat_cost":174.8882,"order_cost":995.9733,"order_rate":0.1756},{"city":"苏州市","spend_change":-12.4447,"cpm":58.8395,"ctr":1.6235,"cvr":0.3633,"wechat_cost":165.9482,"order_cost":997.7231,"order_rate":0.1663},{"city":"东莞市","spend_change":-7.6223,"cpm":42.5966,"ctr":1.0756,"cvr":0.4103,"wechat_cost":164.8766,"order_cost":965.2154,"order_rate":0.1708},{"city":"宁波市","spend_change":-15.658,"cpm":56.1078,"ctr":1.4259,"cvr":0.4268,"wechat_cost":165.0656,"order_cost":922.0153,"order_rate":0.179},{"city":"南京市","spend_change":-5.8464,"cpm":72.9341,"ctr":1.3656,"cvr":0.4416,"wechat_cost":170.1369,"order_cost":1209.3004,"order_rate":0.1407},{"city":"大连市","spend_change":17.0799,"cpm":64.8029,"ctr":1.5089,"cvr":0.3155,"wechat_cost":165.4444,"order_cost":1361.2511,"order_rate":0.1215},{"city":"西安市","spend_change":-14.987,"cpm":55.4642,"ctr":1.3609,"cvr":0.3834,"wechat_cost":150.1523,"order_cost":1062.9749,"order_rate":0.1413},{"city":"佛山市","spend_change":-0.6751,"cpm":44.0019,"ctr":1.1362,"cvr":0.4114,"wechat_cost":179.7794,"order_cost":941.4763,"order_rate":0.191},{"city":"合肥市","spend_change":-2.6293,"cpm":57.3584,"ctr":1.2932,"cvr":0.3487,"wechat_cost":168.4797,"order_cost":1272.0217,"order_rate":0.1325},{"city":"厦门市","spend_change":0.8249,"cpm":50.123,"ctr":1.1613,"cvr":0.3384,"wechat_cost":187.3423,"order_cost":1275.3304,"order_rate":0.1469},{"city":"福州市","spend_change":-12.6065,"cpm":53.8044,"ctr":1.3803,"cvr":0.4061,"wechat_cost":160.9631,"order_cost":959.9375,"order_rate":0.1677},{"city":"无锡市","spend_change":-18.748,"cpm":67.2491,"ctr":1.8338,"cvr":0.325,"wechat_cost":176.362,"order_cost":1128.3475,"order_rate":0.1563},{"city":"南宁市","spend_change":7.5632,"cpm":45.2928,"ctr":1.35,"cvr":0.2812,"wechat_cost":159.4712,"order_cost":1192.8803,"order_rate":0.1337},{"city":"青岛市","spend_change":-22.2763,"cpm":70.4156,"ctr":1.5183,"cvr":0.423,"wechat_cost":156.3989,"order_cost":1096.4472,"order_rate":0.1426},{"city":"金华市","spend_change":-16.6638,"cpm":53.1731,"ctr":1.9238,"cvr":0.2693,"wechat_cost":137.2309,"order_cost":1026.3427,"order_rate":0.1337},{"city":"南昌市","spend_change":-6.5779,"cpm":48.8442,"ctr":1.3261,"cvr":0.3079,"wechat_cost":161.2985,"order_cost":1196.2138,"order_rate":0.1348},{"city":"惠州市","spend_change":-12.9661,"cpm":44.7849,"ctr":1.1142,"cvr":0.4638,"wechat_cost":177.1449,"order_cost":866.7137,"order_rate":0.2044},{"city":"贵阳市","spend_change":-7.3279,"cpm":58.2278,"ctr":1.5689,"cvr":0.371,"wechat_cost":161.3263,"order_cost":1000.4084,"order_rate":0.1613},{"city":"中山市","spend_change":-8.0863,"cpm":40.9243,"ctr":1.1228,"cvr":0.3393,"wechat_cost":157.0594,"order_cost":1074.2464,"order_rate":0.1462},{"city":"沈阳市","spend_change":-32.6992,"cpm":84.1527,"ctr":1.6991,"cvr":0.6978,"wechat_cost":113.2985,"order_cost":709.81,"order_rate":0.1596},{"city":"乌鲁木齐市","spend_change":-0.6198,"cpm":43.675,"ctr":1.1373,"cvr":0.333,"wechat_cost":158.775,"order_cost":1153.1468,"order_rate":0.1377},{"city":"绍兴市","spend_change":-13.3318,"cpm":61.7988,"ctr":1.4628,"cvr":0.6443,"wechat_cost":128.6741,"order_cost":655.7324,"order_rate":0.1962},{"city":"天津市","spend_change":-18.889,"cpm":68.5518,"ctr":1.8675,"cvr":0.4286,"wechat_cost":126.7011,"order_cost":856.4994,"order_rate":0.1479},{"city":"海口市","spend_change":-7.9353,"cpm":51.3372,"ctr":1.3912,"cvr":0.3036,"wechat_cost":188.5796,"order_cost":1215.2905,"order_rate":0.1552},{"city":"台州市","spend_change":-26.5739,"cpm":50.3909,"ctr":1.5922,"cvr":0.3447,"wechat_cost":141.0174,"order_cost":918.0138,"order_rate":0.1536},{"city":"昆明市","spend_change":-21.9213,"cpm":50.252,"ctr":1.4228,"cvr":0.3017,"wechat_cost":164.1853,"order_cost":1170.7128,"order_rate":0.1402},{"city":"泉州市","spend_change":-23.4067,"cpm":42.5058,"ctr":1.234,"cvr":0.3021,"wechat_cost":163.6858,"order_cost":1140.2043,"order_rate":0.1436},{"city":"嘉兴市","spend_change":-18.482,"cpm":54.1011,"ctr":1.3743,"cvr":0.4636,"wechat_cost":143.933,"order_cost":849.2045,"order_rate":0.1695},{"city":"汕头市","spend_change":-13.7513,"cpm":41.1917,"ctr":1.1632,"cvr":0.3293,"wechat_cost":193.6119,"order_cost":1075.4089,"order_rate":0.18},{"city":"石家庄市","spend_change":-28.7993,"cpm":49.0022,"ctr":1.1329,"cvr":0.3558,"wechat_cost":139.6603,"order_cost":1215.8663,"order_rate":0.1149},{"city":"扬州市","spend_change":20.7308,"cpm":67.742,"ctr":1.8171,"cvr":0.4208,"wechat_cost":139.0649,"order_cost":885.9392,"order_rate":0.157},{"city":"兰州市","spend_change":31.3724,"cpm":58.6587,"ctr":1.3452,"cvr":0.3582,"wechat_cost":159.1151,"order_cost":1217.3267,"order_rate":0.1307},{"city":"绵阳市","spend_change":-0.9692,"cpm":55.1579,"ctr":1.4563,"cvr":0.4727,"wechat_cost":150.991,"order_cost":801.2266,"order_rate":0.1884},{"city":"珠海市","spend_change":-7.2682,"cpm":60.1651,"ctr":1.1703,"cvr":0.4964,"wechat_cost":177.8906,"order_cost":1035.7188,"order_rate":0.1718},{"city":"南通市","spend_change":46.2485,"cpm":70.8128,"ctr":2.0787,"cvr":0.4043,"wechat_cost":111.1913,"order_cost":842.6056,"order_rate":0.132},{"city":"湖州市","spend_change":-16.8919,"cpm":51.8625,"ctr":1.8949,"cvr":0.2834,"wechat_cost":140.164,"order_cost":965.7642,"order_rate":0.1451},{"city":"株洲市","spend_change":2.0811,"cpm":48.2641,"ctr":1.3417,"cvr":0.3437,"wechat_cost":165.974,"order_cost":1046.558,"order_rate":0.1586},{"city":"三亚市","spend_change":-24.4428,"cpm":81.0397,"ctr":1.4555,"cvr":0.538,"wechat_cost":141.4141,"order_cost":1034.9871,"order_rate":0.1366},{"city":"舟山市","spend_change":12.3869,"cpm":66.8286,"ctr":1.5933,"cvr":0.4052,"wechat_cost":165.5152,"order_cost":1035.0877,"order_rate":0.1599},{"city":"保定市","spend_change":-5.4185,"cpm":44.986,"ctr":1.377,"cvr":0.2499,"wechat_cost":147.131,"order_cost":1307.2023,"order_rate":0.1126},{"city":"银川市","spend_change":-9.472,"cpm":63.133,"ctr":1.5999,"cvr":0.4074,"wechat_cost":145.8042,"order_cost":968.5563,"order_rate":0.1505},{"city":"宁德市","spend_change":-11.0429,"cpm":43.3856,"ctr":1.6014,"cvr":0.2922,"wechat_cost":160.6312,"order_cost":927.0713,"order_rate":0.1733},{"city":"南充市","spend_change":-4.7236,"cpm":49.8862,"ctr":1.6007,"cvr":0.3856,"wechat_cost":133.7975,"order_cost":808.137,"order_rate":0.1656},{"city":"太原市","spend_change":-54.4399,"cpm":60.3029,"ctr":1.3497,"cvr":0.5643,"wechat_cost":113.3145,"order_cost":791.6906,"order_rate":0.1431},{"city":"清远市","spend_change":-3.5009,"cpm":38.4184,"ctr":1.1204,"cvr":0.3412,"wechat_cost":192.5314,"order_cost":1005.0793,"order_rate":0.1916},{"city":"泰州市","spend_change":2.1913,"cpm":83.9201,"ctr":2.0341,"cvr":0.6049,"wechat_cost":102.7182,"order_cost":682.049,"order_rate":0.1506},{"city":"宜宾市","spend_change":-8.3271,"cpm":47.6631,"ctr":1.5659,"cvr":0.4065,"wechat_cost":146.3153,"order_cost":748.7899,"order_rate":0.1954},{"city":"盐城市","spend_change":-28.5042,"cpm":74.2033,"ctr":2.0124,"cvr":0.3672,"wechat_cost":131.7676,"order_cost":1004.0688,"order_rate":0.1312},{"city":"济南市","spend_change":-51.9833,"cpm":89.2891,"ctr":2.0691,"cvr":0.9305,"wechat_cost":93.1118,"order_cost":463.7683,"order_rate":0.2008},{"city":"西宁市","spend_change":-5.6432,"cpm":51.178,"ctr":1.4238,"cvr":0.4434,"wechat_cost":135.1036,"order_cost":810.6219,"order_rate":0.1667},{"city":"德阳市","spend_change":22.3321,"cpm":56.0351,"ctr":1.4763,"cvr":0.3252,"wechat_cost":159.8711,"order_cost":1167.059,"order_rate":0.137},{"city":"长治市","spend_change":54.4919,"cpm":53.8749,"ctr":1.486,"cvr":0.4465,"wechat_cost":108.9074,"order_cost":812.029,"order_rate":0.1341},{"city":"泸州市","spend_change":57.5426,"cpm":56.7225,"ctr":1.8388,"cvr":0.365,"wechat_cost":116.2471,"order_cost":845.0272,"order_rate":0.1376},{"city":"香港未知","spend_change":-23.756,"cpm":59.2682,"ctr":1.415,"cvr":0.6589,"wechat_cost":174.5653,"order_cost":635.7302,"order_rate":0.2746},{"city":"揭阳市","spend_change":20.6353,"cpm":29.9723,"ctr":1.3126,"cvr":0.2766,"wechat_cost":161.91,"order_cost":825.4234,"order_rate":0.1962},{"city":"衡阳市","spend_change":-7.3666,"cpm":62.3332,"ctr":1.729,"cvr":0.5297,"wechat_cost":125.4215,"order_cost":680.5658,"order_rate":0.1843},{"city":"伊犁哈萨克自治州","spend_change":2.4842,"cpm":25.5014,"ctr":1.0095,"cvr":0.1778,"wechat_cost":157.2328,"order_cost":1420.517,"order_rate":0.1107},{"city":"内江市","spend_change":895.2916,"cpm":50.0337,"ctr":1.5083,"cvr":0.4321,"wechat_cost":140.336,"order_cost":767.7206,"order_rate":0.1828},{"city":"廊坊市","spend_change":-45.7066,"cpm":65.7381,"ctr":1.5647,"cvr":0.6016,"wechat_cost":100.2723,"order_cost":698.3253,"order_rate":0.1436},{"city":"呼和浩特市","spend_change":-71.2294,"cpm":67.2297,"ctr":1.8291,"cvr":0.6916,"wechat_cost":117.2101,"order_cost":531.4594,"order_rate":0.2205},{"city":"济宁市","spend_change":-34.6011,"cpm":77.2454,"ctr":1.5112,"cvr":0.9609,"wechat_cost":103.2387,"order_cost":531.9663,"order_rate":0.1941},{"city":"湛江市","spend_change":-7.7105,"cpm":40.9671,"ctr":1.4878,"cvr":0.3533,"wechat_cost":141.1648,"order_cost":779.3475,"order_rate":0.1811},{"city":"达州市","spend_change":7.0652,"cpm":47.5098,"ctr":1.4628,"cvr":0.4098,"wechat_cost":125.4091,"order_cost":792.4786,"order_rate":0.1582},{"city":"郑州市","spend_change":199951.247,"cpm":95.9827,"ctr":2.1276,"cvr":0.316,"wechat_cost":76.4319,"order_cost":1427.7471,"order_rate":0.0535},{"city":"眉山市","spend_change":24.5845,"cpm":56.6511,"ctr":1.6806,"cvr":0.514,"wechat_cost":137.7853,"order_cost":655.756,"order_rate":0.2101},{"city":"镇江市","spend_change":-38.2325,"cpm":81.8096,"ctr":2.4816,"cvr":0.5653,"wechat_cost":99.1241,"order_cost":583.18,"order_rate":0.17},{"city":"巴音郭楞蒙古自治州","spend_change":42.0702,"cpm":47.2436,"ctr":1.8936,"cvr":0.474,"wechat_cost":89.4075,"order_cost":526.3503,"order_rate":0.1699},{"city":"岳阳市","spend_change":5.235,"cpm":58.7175,"ctr":1.5137,"cvr":0.334,"wechat_cost":165.0691,"order_cost":1161.3794,"order_rate":0.1421},{"city":"龙岩市","spend_change":3.0311,"cpm":41.0953,"ctr":1.2067,"cvr":0.4069,"wechat_cost":183.2394,"order_cost":836.9583,"order_rate":0.2189},{"city":"茂名市","spend_change":3.3926,"cpm":41.5316,"ctr":1.4073,"cvr":0.3728,"wechat_cost":146.1372,"order_cost":791.5766,"order_rate":0.1846},{"city":"江门市","spend_change":-13.0531,"cpm":39.2684,"ctr":1.2496,"cvr":0.3855,"wechat_cost":158.3847,"order_cost":815.2151,"order_rate":0.1943},{"city":"唐山市","spend_change":-39.7781,"cpm":86.8707,"ctr":2.273,"cvr":0.4636,"wechat_cost":96.1265,"order_cost":824.3578,"order_rate":0.1166},{"city":"陵水黎族自治县","spend_change":-16.9674,"cpm":51.9613,"ctr":1.9608,"cvr":0.3126,"wechat_cost":131.0422,"order_cost":847.6794,"order_rate":0.1546},{"city":"东方市","spend_change":-23.3806,"cpm":42.7137,"ctr":2.0347,"cvr":0.2157,"wechat_cost":125.7026,"order_cost":973.0313,"order_rate":0.1292},{"city":"漳州市","spend_change":-32.2608,"cpm":45.6795,"ctr":1.6456,"cvr":0.3783,"wechat_cost":140.3531,"order_cost":733.8464,"order_rate":0.1913},{"city":"拉萨市","spend_change":4.9697,"cpm":23.4017,"ctr":1.3052,"cvr":0.1621,"wechat_cost":155.0794,"order_cost":1105.7836,"order_rate":0.1402},{"city":"德宏傣族景颇族自治州","spend_change":3.4616,"cpm":32.2359,"ctr":1.8585,"cvr":0.1804,"wechat_cost":174.7836,"order_cost":961.31,"order_rate":0.1818},{"city":"潮州市","spend_change":-17.572,"cpm":32.1857,"ctr":1.4834,"cvr":0.2258,"wechat_cost":167.9825,"order_cost":960.8602,"order_rate":0.1748},{"city":"宜昌市","spend_change":-25.8101,"cpm":60.1208,"ctr":1.6778,"cvr":0.7192,"wechat_cost":114.7869,"order_cost":498.2238,"order_rate":0.2304},{"city":"洛阳市","spend_change":143675.7148,"cpm":91.5656,"ctr":2.2386,"cvr":0.1749,"wechat_cost":89.595,"order_cost":2338.4299,"order_rate":0.0383},{"city":"天水市","spend_change":117.1793,"cpm":51.9822,"ctr":1.6075,"cvr":0.4156,"wechat_cost":110.0702,"order_cost":778.0821,"order_rate":0.1415},{"city":"嘉峪关市","spend_change":2441365.9499,"cpm":80.6323,"ctr":1.5993,"cvr":0.7151,"wechat_cost":104.4506,"order_cost":705.0415,"order_rate":0.1481},{"city":"常德市","spend_change":-53.5354,"cpm":67.3919,"ctr":2.065,"cvr":0.6752,"wechat_cost":90.7527,"order_cost":483.3566,"order_rate":0.1878},{"city":"荆州市","spend_change":-51.3622,"cpm":60.453,"ctr":1.254,"cvr":0.689,"wechat_cost":132.2483,"order_cost":699.6363,"order_rate":0.189},{"city":"遵义市","spend_change":-37.1062,"cpm":52.3182,"ctr":1.879,"cvr":0.2351,"wechat_cost":121.1068,"order_cost":1184.155,"order_rate":0.1023},{"city":"自贡市","spend_change":-1.3584,"cpm":46.3971,"ctr":1.8102,"cvr":0.3507,"wechat_cost":123.9429,"order_cost":730.8359,"order_rate":0.1696},{"city":"衢州市","spend_change":64.7579,"cpm":65.1579,"ctr":1.888,"cvr":0.5297,"wechat_cost":106.2344,"order_cost":651.5708,"order_rate":0.163},{"city":"赣州市","spend_change":-61.8571,"cpm":59.7941,"ctr":1.3058,"cvr":0.8124,"wechat_cost":135.617,"order_cost":563.6582,"order_rate":0.2406},{"city":"克拉玛依市","spend_change":-5.8152,"cpm":56.4316,"ctr":1.4084,"cvr":0.6845,"wechat_cost":90.063,"order_cost":585.4098,"order_rate":0.1538},{"city":"潍坊市","spend_change":-71.1275,"cpm":83.9962,"ctr":1.7763,"cvr":1.1289,"wechat_cost":91.3539,"order_cost":418.891,"order_rate":0.2181},{"city":"阿克苏地区","spend_change":36.378,"cpm":28.8857,"ctr":1.1483,"cvr":0.4603,"wechat_cost":65.5817,"order_cost":546.5141,"order_rate":0.12}],"抗衰":[{"city":"上海市","spend_change":1.1938,"cpm":148.6899,"ctr":2.0727,"cvr":0.6022,"wechat_cost":175.9186,"order_cost":1191.2635,"order_rate":0.1477},{"city":"北京市","spend_change":-4.3263,"cpm":151.3462,"ctr":1.9923,"cvr":0.6253,"wechat_cost":189.817,"order_cost":1214.9551,"order_rate":0.1562},{"city":"深圳市","spend_change":11.435,"cpm":101.5133,"ctr":1.4282,"cvr":0.6108,"wechat_cost":175.9714,"order_cost":1163.6585,"order_rate":0.1512},{"city":"成都市","spend_change":0.373,"cpm":118.569,"ctr":1.9568,"cvr":0.5538,"wechat_cost":170.2699,"order_cost":1094.1369,"order_rate":0.1556},{"city":"广州市","spend_change":9.2076,"cpm":96.7946,"ctr":1.6857,"cvr":0.4919,"wechat_cost":177.8447,"order_cost":1167.3762,"order_rate":0.1523},{"city":"重庆市","spend_change":7.1526,"cpm":102.109,"ctr":1.778,"cvr":0.5516,"wechat_cost":151.161,"order_cost":1041.2156,"order_rate":0.1452},{"city":"武汉市","spend_change":8.6982,"cpm":103.1465,"ctr":1.8622,"cvr":0.4417,"wechat_cost":156.7814,"order_cost":1253.9177,"order_rate":0.125},{"city":"杭州市","spend_change":-1.7241,"cpm":105.0165,"ctr":1.668,"cvr":0.5253,"wechat_cost":168.411,"order_cost":1198.5613,"order_rate":0.1405},{"city":"长沙市","spend_change":10.7912,"cpm":91.1188,"ctr":1.5121,"cvr":0.5838,"wechat_cost":161.1265,"order_cost":1032.1281,"order_rate":0.1561},{"city":"苏州市","spend_change":-8.4971,"cpm":94.456,"ctr":1.554,"cvr":0.5336,"wechat_cost":155.5938,"order_cost":1139.1255,"order_rate":0.1366},{"city":"东莞市","spend_change":16.9398,"cpm":71.536,"ctr":1.3304,"cvr":0.5369,"wechat_cost":142.8861,"order_cost":1001.5379,"order_rate":0.1427},{"city":"大连市","spend_change":15.1727,"cpm":104.8533,"ctr":1.7933,"cvr":0.6011,"wechat_cost":137.7334,"order_cost":972.6439,"order_rate":0.1416},{"city":"西安市","spend_change":-6.8937,"cpm":96.5346,"ctr":1.7307,"cvr":0.4909,"wechat_cost":144.9104,"order_cost":1136.2379,"order_rate":0.1275},{"city":"乌鲁木齐市","spend_change":20.7915,"cpm":67.3173,"ctr":1.1046,"cvr":0.6091,"wechat_cost":136.5754,"order_cost":1000.5102,"order_rate":0.1365},{"city":"宁波市","spend_change":0.2839,"cpm":87.4618,"ctr":1.5226,"cvr":0.5045,"wechat_cost":154.7342,"order_cost":1138.5327,"order_rate":0.1359},{"city":"温州市","spend_change":-3.6562,"cpm":73.5727,"ctr":1.5148,"cvr":0.5099,"wechat_cost":126.7035,"order_cost":952.5326,"order_rate":0.133},{"city":"佛山市","spend_change":11.5071,"cpm":80.8056,"ctr":1.513,"cvr":0.4298,"wechat_cost":171.2521,"order_cost":1242.5292,"order_rate":0.1378},{"city":"南京市","spend_change":-13.2255,"cpm":126.1984,"ctr":1.758,"cvr":0.5896,"wechat_cost":170.4395,"order_cost":1217.6147,"order_rate":0.14},{"city":"青岛市","spend_change":-32.7706,"cpm":120.7737,"ctr":1.7179,"cvr":0.7763,"wechat_cost":137.7972,"order_cost":905.6405,"order_rate":0.1522},{"city":"天津市","spend_change":-9.9242,"cpm":115.2203,"ctr":1.7804,"cvr":0.7104,"wechat_cost":126.5636,"order_cost":910.9989,"order_rate":0.1389},{"city":"昆明市","spend_change":4.6816,"cpm":102.3019,"ctr":1.5954,"cvr":0.5014,"wechat_cost":161.5484,"order_cost":1278.9252,"order_rate":0.1263},{"city":"福州市","spend_change":-6.6839,"cpm":92.1774,"ctr":1.6934,"cvr":0.4379,"wechat_cost":167.0235,"order_cost":1243.12,"order_rate":0.1344},{"city":"贵阳市","spend_change":32.3711,"cpm":97.8323,"ctr":1.7152,"cvr":0.4835,"wechat_cost":160.3406,"order_cost":1179.6484,"order_rate":0.1359},{"city":"沈阳市","spend_change":23.2271,"cpm":125.2763,"ctr":2.1498,"cvr":0.8875,"wechat_cost":98.9326,"order_cost":656.6251,"order_rate":0.1507},{"city":"合肥市","spend_change":-7.6738,"cpm":89.4351,"ctr":1.6619,"cvr":0.486,"wechat_cost":153.0907,"order_cost":1107.3559,"order_rate":0.1382},{"city":"银川市","spend_change":11.2216,"cpm":95.038,"ctr":1.3236,"cvr":0.5919,"wechat_cost":155.1556,"order_cost":1213.0348,"order_rate":0.1279},{"city":"南昌市","spend_change":-1.6137,"cpm":79.6556,"ctr":1.6605,"cvr":0.3979,"wechat_cost":164.566,"order_cost":1205.6052,"order_rate":0.1365},{"city":"惠州市","spend_change":10.427,"cpm":74.465,"ctr":1.4595,"cvr":0.492,"wechat_cost":163.0544,"order_cost":1036.9617,"order_rate":0.1572},{"city":"南宁市","spend_change":9.8454,"cpm":71.3534,"ctr":1.6477,"cvr":0.4267,"wechat_cost":163.8984,"order_cost":1015.0056,"order_rate":0.1615},{"city":"厦门市","spend_change":8.2197,"cpm":79.4094,"ctr":1.4932,"cvr":0.4818,"wechat_cost":153.8866,"order_cost":1103.8572,"order_rate":0.1394},{"city":"无锡市","spend_change":0.9263,"cpm":103.4366,"ctr":1.7623,"cvr":0.5706,"wechat_cost":153.6079,"order_cost":1028.5788,"order_rate":0.1493},{"city":"中山市","spend_change":16.3115,"cpm":68.0669,"ctr":1.3528,"cvr":0.4658,"wechat_cost":148.9389,"order_cost":1080.2782,"order_rate":0.1379},{"city":"济南市","spend_change":-42.3655,"cpm":143.3273,"ctr":1.8229,"cvr":1.1321,"wechat_cost":118.7814,"order_cost":694.4921,"order_rate":0.171},{"city":"太原市","spend_change":-28.0366,"cpm":100.3188,"ctr":1.4774,"cvr":0.7586,"wechat_cost":109.9152,"order_cost":895.0239,"order_rate":0.1228},{"city":"兰州市","spend_change":4.6707,"cpm":93.7879,"ctr":1.5078,"cvr":0.6212,"wechat_cost":129.1698,"order_cost":1001.2666,"order_rate":0.129},{"city":"石家庄市","spend_change":-29.9152,"cpm":84.5823,"ctr":1.7005,"cvr":0.4689,"wechat_cost":127.9296,"order_cost":1060.7495,"order_rate":0.1206},{"city":"海口市","spend_change":-11.4918,"cpm":81.3728,"ctr":1.4956,"cvr":0.5009,"wechat_cost":160.4197,"order_cost":1086.2704,"order_rate":0.1477},{"city":"泉州市","spend_change":-17.6458,"cpm":65.2418,"ctr":1.4014,"cvr":0.3825,"wechat_cost":143.5748,"order_cost":1217.209,"order_rate":0.118},{"city":"金华市","spend_change":-44.7553,"cpm":78.4422,"ctr":1.4289,"cvr":0.6085,"wechat_cost":130.9106,"order_cost":902.2215,"order_rate":0.1451},{"city":"台州市","spend_change":-20.4697,"cpm":75.4566,"ctr":1.5542,"cvr":0.5116,"wechat_cost":127.8298,"order_cost":949.0674,"order_rate":0.1347},{"city":"绍兴市","spend_change":-9.1559,"cpm":94.2536,"ctr":1.537,"cvr":0.6239,"wechat_cost":140.8788,"order_cost":982.8751,"order_rate":0.1433},{"city":"嘉兴市","spend_change":-16.1255,"cpm":83.5072,"ctr":1.5733,"cvr":0.4883,"wechat_cost":124.9212,"order_cost":1086.9316,"order_rate":0.1149},{"city":"南通市","spend_change":78.2097,"cpm":105.5273,"ctr":1.5195,"cvr":0.8844,"wechat_cost":112.1866,"order_cost":785.306,"order_rate":0.1429},{"city":"保定市","spend_change":-24.8807,"cpm":70.6265,"ctr":1.5747,"cvr":0.4419,"wechat_cost":123.4571,"order_cost":1014.947,"order_rate":0.1216},{"city":"绵阳市","spend_change":14.6213,"cpm":83.7321,"ctr":1.7018,"cvr":0.5054,"wechat_cost":133.3639,"order_cost":973.4193,"order_rate":0.137},{"city":"湖州市","spend_change":-10.1151,"cpm":79.5492,"ctr":1.3818,"cvr":0.5673,"wechat_cost":133.6061,"order_cost":1014.8055,"order_rate":0.1317},{"city":"西宁市","spend_change":75.8969,"cpm":76.4031,"ctr":1.2036,"cvr":0.6187,"wechat_cost":130.1066,"order_cost":1026.0683,"order_rate":0.1268},{"city":"扬州市","spend_change":12.7095,"cpm":100.0367,"ctr":1.5045,"cvr":0.7266,"wechat_cost":140.4491,"order_cost":915.1369,"order_rate":0.1535},{"city":"珠海市","spend_change":4.1359,"cpm":101.7372,"ctr":1.5405,"cvr":0.7101,"wechat_cost":166.6825,"order_cost":930.0125,"order_rate":0.1792},{"city":"哈尔滨市","spend_change":-6.9677,"cpm":83.8287,"ctr":2.2434,"cvr":0.6644,"wechat_cost":71.6958,"order_cost":562.4585,"order_rate":0.1275},{"city":"汕头市","spend_change":-11.7672,"cpm":60.3527,"ctr":1.5411,"cvr":0.3321,"wechat_cost":153.419,"order_cost":1179.4084,"order_rate":0.1301},{"city":"南充市","spend_change":-3.0418,"cpm":74.3696,"ctr":1.4845,"cvr":0.4498,"wechat_cost":141.9463,"order_cost":1113.7321,"order_rate":0.1275},{"city":"株洲市","spend_change":7.9157,"cpm":75.8645,"ctr":1.5016,"cvr":0.3034,"wechat_cost":172.9346,"order_cost":1664.9979,"order_rate":0.1039},{"city":"宁德市","spend_change":-18.3736,"cpm":63.9478,"ctr":1.5427,"cvr":0.4732,"wechat_cost":134.7669,"order_cost":875.9848,"order_rate":0.1538},{"city":"香港未知","spend_change":-4.9196,"cpm":97.107,"ctr":1.9236,"cvr":0.5585,"wechat_cost":129.6073,"order_cost":903.8845,"order_rate":0.1434},{"city":"伊犁哈萨克自治州","spend_change":18.1685,"cpm":38.78,"ctr":1.0285,"cvr":0.3756,"wechat_cost":127.6943,"order_cost":1003.8739,"order_rate":0.1272},{"city":"舟山市","spend_change":-6.8314,"cpm":99.1026,"ctr":1.5377,"cvr":0.8878,"wechat_cost":130.1008,"order_cost":725.9031,"order_rate":0.1792},{"city":"德阳市","spend_change":-1.1631,"cpm":85.7465,"ctr":1.632,"cvr":0.4414,"wechat_cost":170.5254,"order_cost":1190.1978,"order_rate":0.1433},{"city":"长治市","spend_change":27.1687,"cpm":78.6162,"ctr":1.3544,"cvr":0.7147,"wechat_cost":114.6091,"order_cost":812.2295,"order_rate":0.1411},{"city":"宜宾市","spend_change":11.038,"cpm":70.9142,"ctr":1.7259,"cvr":0.438,"wechat_cost":134.6851,"order_cost":938.1511,"order_rate":0.1436},{"city":"湛江市","spend_change":-0.2403,"cpm":68.1656,"ctr":1.2466,"cvr":0.5727,"wechat_cost":145.2864,"order_cost":954.7392,"order_rate":0.1522},{"city":"泰州市","spend_change":26.8324,"cpm":113.9037,"ctr":1.4099,"cvr":0.868,"wechat_cost":120.5766,"order_cost":930.7668,"order_rate":0.1295},{"city":"镇江市","spend_change":54.3828,"cpm":90.1594,"ctr":1.4263,"cvr":0.6116,"wechat_cost":122.3007,"order_cost":1033.5606,"order_rate":0.1183},{"city":"廊坊市","spend_change":-67.016,"cpm":103.5309,"ctr":1.7295,"cvr":0.922,"wechat_cost":108.436,"order_cost":649.2606,"order_rate":0.167},{"city":"清远市","spend_change":17.2807,"cpm":61.7936,"ctr":1.4889,"cvr":0.4187,"wechat_cost":168.4291,"order_cost":991.1404,"order_rate":0.1699},{"city":"遵义市","spend_change":48.9455,"cpm":86.3778,"ctr":1.4796,"cvr":0.6289,"wechat_cost":122.4456,"order_cost":928.3606,"order_rate":0.1319},{"city":"柳州市","spend_change":85.0203,"cpm":83.9046,"ctr":1.297,"cvr":0.9435,"wechat_cost":130.4285,"order_cost":685.6307,"order_rate":0.1902},{"city":"江门市","spend_change":95.0675,"cpm":76.0519,"ctr":1.2683,"cvr":0.7638,"wechat_cost":130.169,"order_cost":785.0816,"order_rate":0.1658},{"city":"三亚市","spend_change":-56.685,"cpm":106.6058,"ctr":1.366,"cvr":0.9194,"wechat_cost":110.9759,"order_cost":848.8683,"order_rate":0.1307},{"city":"内江市","spend_change":98.9144,"cpm":70.9243,"ctr":1.6732,"cvr":0.2599,"wechat_cost":139.9424,"order_cost":1631.0525,"order_rate":0.0858},{"city":"东方市","spend_change":-18.5796,"cpm":77.83,"ctr":1.7652,"cvr":0.5945,"wechat_cost":111.5202,"order_cost":741.6094,"order_rate":0.1504},{"city":"大同市","spend_change":-48.7586,"cpm":83.6066,"ctr":1.5636,"cvr":1.0274,"wechat_cost":100.7345,"order_cost":520.4618,"order_rate":0.1935},{"city":"岳阳市","spend_change":-18.6808,"cpm":82.7661,"ctr":1.3674,"cvr":0.7522,"wechat_cost":138.3457,"order_cost":804.6639,"order_rate":0.1719},{"city":"达州市","spend_change":22.5268,"cpm":69.643,"ctr":1.6246,"cvr":0.4942,"wechat_cost":130.7064,"order_cost":867.4152,"order_rate":0.1507},{"city":"泸州市","spend_change":12.0702,"cpm":79.8738,"ctr":1.606,"cvr":0.4877,"wechat_cost":168.435,"order_cost":1019.7148,"order_rate":0.1652},{"city":"拉萨市","spend_change":15.0657,"cpm":32.8916,"ctr":1.1935,"cvr":0.3021,"wechat_cost":138.0036,"order_cost":912.17,"order_rate":0.1513},{"city":"威海市","spend_change":-55.421,"cpm":121.0814,"ctr":2.1623,"cvr":1.1098,"wechat_cost":92.5503,"order_cost":504.5893,"order_rate":0.1834},{"city":"揭阳市","spend_change":20.3712,"cpm":44.4257,"ctr":1.4937,"cvr":0.3204,"wechat_cost":135.0796,"order_cost":928.2392,"order_rate":0.1455},{"city":"巴音郭楞蒙古自治州","spend_change":-36.0321,"cpm":69.1243,"ctr":1.5723,"cvr":0.9839,"wechat_cost":72.3104,"order_cost":446.8414,"order_rate":0.1618},{"city":"郑州市","spend_change":2.0809,"cpm":116.6722,"ctr":2.2211,"cvr":0.7141,"wechat_cost":84.6656,"order_cost":735.6496,"order_rate":0.1151},{"city":"陵水黎族自治县","spend_change":-15.436,"cpm":83.0931,"ctr":1.8742,"cvr":0.57,"wechat_cost":113.44,"order_cost":777.8743,"order_rate":0.1458},{"city":"宜昌市","spend_change":17.3416,"cpm":90.9537,"ctr":1.5637,"cvr":0.8029,"wechat_cost":124.4354,"order_cost":724.4907,"order_rate":0.1718},{"city":"漳州市","spend_change":-32.8417,"cpm":67.2908,"ctr":1.4163,"cvr":0.7344,"wechat_cost":126.23,"order_cost":646.9286,"order_rate":0.1951},{"city":"德宏傣族景颇族自治州","spend_change":-0.3639,"cpm":48.5726,"ctr":1.5544,"cvr":0.3036,"wechat_cost":142.2894,"order_cost":1029.227,"order_rate":0.1382},{"city":"龙岩市","spend_change":-0.5012,"cpm":63.0253,"ctr":1.3223,"cvr":0.4496,"wechat_cost":174.6697,"order_cost":1060.0641,"order_rate":0.1648},{"city":"眉山市","spend_change":2.5426,"cpm":80.947,"ctr":2.0344,"cvr":0.5009,"wechat_cost":137.8479,"order_cost":794.4394,"order_rate":0.1735},{"city":"乐山市","spend_change":-18.9728,"cpm":80.8098,"ctr":1.7155,"cvr":0.64,"wechat_cost":128.4112,"order_cost":736.0155,"order_rate":0.1745},{"city":"盐城市","spend_change":-58.4838,"cpm":94.7694,"ctr":1.4382,"cvr":1.3936,"wechat_cost":104.7042,"order_cost":472.8578,"order_rate":0.2214},{"city":"哈密市","spend_change":273981557.3417,"cpm":97.712,"ctr":2.0164,"cvr":1.7045,"wechat_cost":60.5149,"order_cost":284.294,"order_rate":0.2129},{"city":"凉山彝族自治州","spend_change":-9.998,"cpm":67.3704,"ctr":1.3669,"cvr":0.6887,"wechat_cost":135.3046,"order_cost":715.6901,"order_rate":0.1891},{"city":"红河哈尼族彝族自治州","spend_change":130.5149,"cpm":63.2229,"ctr":1.433,"cvr":0.4562,"wechat_cost":138.8483,"order_cost":966.9789,"order_rate":0.1436},{"city":"阿克苏地区","spend_change":19.0195,"cpm":35.0014,"ctr":1.096,"cvr":0.5556,"wechat_cost":71.2832,"order_cost":574.8154,"order_rate":0.124},{"city":"荆门市","spend_change":-1.6264,"cpm":85.0674,"ctr":1.386,"cvr":0.7982,"wechat_cost":116.0026,"order_cost":768.9314,"order_rate":0.1509},{"city":"衡阳市","spend_change":-35.1449,"cpm":107.1287,"ctr":1.6034,"cvr":1.1917,"wechat_cost":120.3221,"order_cost":560.65,"order_rate":0.2146},{"city":"潮州市","spend_change":-1.6604,"cpm":50.8869,"ctr":1.3535,"cvr":0.4482,"wechat_cost":136.85,"order_cost":838.758,"order_rate":0.1632},{"city":"遂宁市","spend_change":146.0697,"cpm":84.8958,"ctr":1.3235,"cvr":0.9479,"wechat_cost":121.8782,"order_cost":676.7448,"order_rate":0.1801},{"city":"湘潭市","spend_change":-32.5806,"cpm":91.8994,"ctr":1.4981,"cvr":0.5493,"wechat_cost":126.526,"order_cost":1116.7299,"order_rate":0.1133},{"city":"济宁市","spend_change":16.5401,"cpm":81.0468,"ctr":1.6224,"cvr":0.649,"wechat_cost":89.2504,"order_cost":769.7849,"order_rate":0.1159},{"city":"常德市","spend_change":-67.9927,"cpm":98.6153,"ctr":1.4517,"cvr":0.7028,"wechat_cost":121.4615,"order_cost":966.6312,"order_rate":0.1257},{"city":"襄阳市","spend_change":46.4435,"cpm":88.9576,"ctr":1.4056,"cvr":0.6387,"wechat_cost":106.9943,"order_cost":990.8605,"order_rate":0.108}]};</script>
+<script>
+// State
+let currentCat = '淡斑';
+let sortKey = null;
+let sortDir = 'desc';
+let searchTerm = '';
+let bubbleChart = null;
+let costChart = null;
+
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof CITY_DATA === 'undefined') {
+    document.querySelector('.container').innerHTML = '<div class="loading">数据加载失败，请确保通过本地服务器打开</div>';
+    return;
+  }
+  initTabs();
+  renderAll();
+});
+
+// Tab switching
+function initTabs() {
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCat = btn.dataset.cat;
+      sortKey = null;
+      sortDir = 'desc';
+      searchTerm = '';
+      document.getElementById('searchInput').value = '';
+      renderAll();
+    });
+  });
+}
+
+// Get current data
+function getData() {
+  return CITY_DATA[currentCat] || [];
+}
+
+// Render all components
+function renderAll() {
+  const data = getData();
+  renderSummary(data);
+  renderTable(data);
+  renderBubbleChart(data);
+  renderCostChart(data);
+  document.getElementById('tableTitle').textContent = `${currentCat} · TOP ${data.length} 城市`;
+}
+
+// Summary Cards
+function renderSummary(data) {
+  if (!data.length) return;
+  const avg = (arr) => arr.length ? arr.reduce((a,b) => a+b, 0) / arr.length : 0;
+  const cpmArr = data.map(d => d.cpm).filter(v => v != null);
+  const ctrArr = data.map(d => d.ctr).filter(v => v != null);
+  const cvrArr = data.map(d => d.cvr).filter(v => v != null);
+  const wechatArr = data.map(d => d.wechat_cost).filter(v => v != null);
+  const orderArr = data.map(d => d.order_cost).filter(v => v != null);
+  const rateArr = data.map(d => d.order_rate).filter(v => v != null);
+
+  const upCount = data.filter(d => d.spend_change != null && d.spend_change > 0).length;
+  const downCount = data.filter(d => d.spend_change != null && d.spend_change < 0).length;
+
+  const cards = [
+    { label: '覆盖城市', value: data.length, unit: '城' },
+    { label: '消耗上涨', value: upCount, unit: `城 / 下降${downCount}城`, cls: upCount > downCount ? 'trend-up' : 'trend-down' },
+    { label: '平均千展成本', value: avg(cpmArr).toFixed(0), unit: '元', small: true },
+    { label: '平均CTR', value: avg(ctrArr).toFixed(2), unit: '%' },
+    { label: '平均企微成本', value: avg(wechatArr).toFixed(0), unit: '元/人', small: true },
+    { label: '平均下单成本', value: avg(orderArr).toFixed(0), unit: '元/单', small: true },
+    { label: '平均下定率', value: (avg(rateArr) * 100).toFixed(1), unit: '%' },
+  ];
+
+  document.getElementById('summaryRow').innerHTML = cards.map(c => `
+    <div class="summary-card">
+      <div class="label">${c.label}</div>
+      <div class="value ${c.small ? 'small' : ''} ${c.cls || ''}">${c.value}<span class="unit">${c.unit}</span></div>
+    </div>
+  `).join('');
+}
+
+// Table
+function renderTable(data) {
+  let sorted = [...data];
+
+  // Sort
+  if (sortKey) {
+    sorted.sort((a, b) => {
+      let va = a[sortKey], vb = b[sortKey];
+      if (sortKey === 'city') {
+        return sortDir === 'asc' ? va.localeCompare(vb, 'zh') : vb.localeCompare(va, 'zh');
+      }
+      va = va ?? -Infinity;
+      vb = vb ?? -Infinity;
+      return sortDir === 'asc' ? va - vb : vb - va;
+    });
+  }
+
+  // Filter
+  if (searchTerm) {
+    sorted = sorted.filter(d => d.city.includes(searchTerm));
+  }
+
+  // Get max values for bars
+  const maxCtr = Math.max(...data.map(d => d.ctr || 0));
+  const maxCvr = Math.max(...data.map(d => d.cvr || 0));
+  const maxRate = Math.max(...data.map(d => d.order_rate || 0));
+
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = sorted.map((d, i) => {
+    const rank = i + 1;
+    const rankHtml = rank <= 3
+      ? `<span class="rank-cell top3 rank-${rank}">${rank}</span>`
+      : `<span class="rank-cell">${rank}</span>`;
+
+    // Trend
+    let trendHtml = '<span class="trend-flat">—</span>';
+    if (d.spend_change != null) {
+      const val = d.spend_change;
+      if (val > 0) {
+        trendHtml = `<span class="trend-cell trend-up">▲ ${val.toFixed(1)}%</span>`;
+      } else if (val < 0) {
+        trendHtml = `<span class="trend-cell trend-down">▼ ${Math.abs(val).toFixed(1)}%</span>`;
+      } else {
+        trendHtml = `<span class="trend-cell trend-flat">— 0%</span>`;
+      }
+    }
+
+    // CPM
+    const cpmHtml = d.cpm != null
+      ? `${d.cpm.toFixed(0)}<div class="cpm-hint">竞争${d.cpm > 100 ? '激烈' : d.cpm > 60 ? '中等' : '宽松'}</div>`
+      : '—';
+
+    // CTR with bar
+    const ctrPct = maxCtr > 0 ? ((d.ctr || 0) / maxCtr * 100) : 0;
+    const ctrHtml = d.ctr != null
+      ? `<div class="bar-wrap"><span>${d.ctr.toFixed(2)}%</span><div class="bar-bg"><div class="bar-fill ctr" style="width:${ctrPct}%"></div></div></div>`
+      : '—';
+
+    // CVR with bar
+    const cvrPct = maxCvr > 0 ? ((d.cvr || 0) / maxCvr * 100) : 0;
+    const cvrHtml = d.cvr != null
+      ? `<div class="bar-wrap"><span>${d.cvr.toFixed(2)}%</span><div class="bar-bg"><div class="bar-fill cvr" style="width:${cvrPct}%"></div></div></div>`
+      : '—';
+
+    // WeChat cost
+    const wechatHtml = d.wechat_cost != null ? `¥${d.wechat_cost.toFixed(0)}` : '—';
+
+    // Order cost
+    const orderHtml = d.order_cost != null ? `¥${d.order_cost.toFixed(0)}` : '—';
+
+    // Order rate with bar
+    const ratePct = maxRate > 0 ? ((d.order_rate || 0) / maxRate * 100) : 0;
+    const rateHtml = d.order_rate != null
+      ? `<div class="bar-wrap"><span>${(d.order_rate * 100).toFixed(1)}%</span><div class="bar-bg"><div class="bar-fill rate" style="width:${ratePct}%"></div></div></div>`
+      : '—';
+
+    return `<tr>
+      <td>${rankHtml}</td>
+      <td class="city-cell">${d.city}</td>
+      <td>${trendHtml}</td>
+      <td class="metric-cell">${cpmHtml}</td>
+      <td class="metric-cell">${ctrHtml}</td>
+      <td class="metric-cell">${cvrHtml}</td>
+      <td class="metric-cell">${wechatHtml}</td>
+      <td class="metric-cell">${orderHtml}</td>
+      <td class="metric-cell">${rateHtml}</td>
+    </tr>`;
+  }).join('');
+
+  // Update header sort indicators
+  document.querySelectorAll('thead th').forEach(th => {
+    th.classList.remove('sorted-asc', 'sorted-desc');
+    if (th.dataset.sort === sortKey) {
+      th.classList.add(sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+    }
+  });
+}
+
+// Sort handler
+document.querySelectorAll('thead th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (sortKey === key) {
+      sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      sortKey = key;
+      sortDir = key === 'city' ? 'asc' : 'desc';
+    }
+    renderTable(getData());
+  });
+});
+
+// Search
+function filterTable() {
+  searchTerm = document.getElementById('searchInput').value.trim();
+  renderTable(getData());
+}
+
+// Bubble Chart: CTR × CVR
+function renderBubbleChart(data) {
+  if (!bubbleChart) {
+    bubbleChart = echarts.init(document.getElementById('chartBubble'));
+    window.addEventListener('resize', () => bubbleChart.resize());
+  }
+
+  const top20 = data.slice(0, 20);
+  const scatterData = top20.map(d => ({
+    name: d.city.replace(/市$|地区$|自治州$/g, ''),
+    value: [d.ctr || 0, d.cvr || 0, d.cpm || 0],
+  }));
+
+  const avgCtr = data.reduce((s,d) => s + (d.ctr || 0), 0) / data.length;
+  const avgCvr = data.reduce((s,d) => s + (d.cvr || 0), 0) / data.length;
+
+  bubbleChart.setOption({
+    tooltip: {
+      trigger: 'item',
+      formatter: p => `${p.name}<br/>CTR: ${p.value[0].toFixed(2)}%<br/>CVR: ${p.value[1].toFixed(2)}%<br/>千展成本: ¥${p.value[2].toFixed(0)}`
+    },
+    grid: { left: 50, right: 20, top: 20, bottom: 40 },
+    xAxis: {
+      name: 'CTR (%)',
+      nameLocation: 'center',
+      nameGap: 25,
+      nameTextStyle: { fontSize: 11, color: '#9CA3AF' },
+      splitLine: { lineStyle: { color: '#F1F3F5' } },
+      axisLabel: { fontSize: 11, color: '#6B7280' },
+    },
+    yAxis: {
+      name: 'CVR (%)',
+      nameLocation: 'center',
+      nameGap: 40,
+      nameTextStyle: { fontSize: 11, color: '#9CA3AF' },
+      splitLine: { lineStyle: { color: '#F1F3F5' } },
+      axisLabel: { fontSize: 11, color: '#6B7280' },
+    },
+    series: [{
+      type: 'scatter',
+      symbolSize: d => Math.max(8, Math.min(30, d[2] / 8)),
+      data: scatterData,
+      itemStyle: {
+        color: p => {
+          const ctr = p.value[0];
+          return ctr >= avgCtr ? '#3B5BDB' : '#94A3B8';
+        },
+        opacity: 0.75
+      },
+      label: {
+        show: true,
+        formatter: p => p.name,
+        position: 'right',
+        fontSize: 10,
+        color: '#6B7280'
+      },
+      markLine: {
+        silent: true,
+        data: [
+          { xAxis: avgCtr.toFixed(2), lineStyle: { color: '#E8453C', type: 'dashed', width: 1 }, label: { formatter: '平均CTR', fontSize: 10, color: '#E8453C' } },
+          { yAxis: avgCvr.toFixed(2), lineStyle: { color: '#7C3AED', type: 'dashed', width: 1 }, label: { formatter: '平均CVR', fontSize: 10, color: '#7C3AED' } }
+        ]
+      }
+    }]
+  }, true);
+}
+
+// Cost Chart: 企微成本 vs 下单成本
+function renderCostChart(data) {
+  if (!costChart) {
+    costChart = echarts.init(document.getElementById('chartCost'));
+    window.addEventListener('resize', () => costChart.resize());
+  }
+
+  const top15 = data.slice(0, 15);
+  const cities = top15.map(d => d.city.replace(/市$|地区$|自治州$/g, ''));
+
+  costChart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: params => {
+        let s = params[0].name + '<br/>';
+        params.forEach(p => {
+          s += `${p.marker} ${p.seriesName}: ¥${p.value}<br/>`;
+        });
+        return s;
+      }
+    },
+    legend: {
+      top: 0,
+      textStyle: { fontSize: 11, color: '#6B7280' },
+      itemWidth: 12, itemHeight: 8
+    },
+    grid: { left: 50, right: 20, top: 30, bottom: 40 },
+    xAxis: {
+      type: 'category',
+      data: cities,
+      axisLabel: { fontSize: 10, color: '#6B7280', rotate: 30 },
+      axisTick: { show: false }
+    },
+    yAxis: {
+      type: 'value',
+      name: '元',
+      nameTextStyle: { fontSize: 11, color: '#9CA3AF' },
+      splitLine: { lineStyle: { color: '#F1F3F5' } },
+      axisLabel: { fontSize: 11, color: '#6B7280' }
+    },
+    series: [
+      {
+        name: '企微成本',
+        type: 'bar',
+        data: top15.map(d => d.wechat_cost ? +d.wechat_cost.toFixed(0) : 0),
+        itemStyle: { color: '#3B5BDB', borderRadius: [3,3,0,0] },
+        barMaxWidth: 20
+      },
+      {
+        name: '下单成本',
+        type: 'bar',
+        data: top15.map(d => d.order_cost ? +d.order_cost.toFixed(0) : 0),
+        itemStyle: { color: '#F59E0B', borderRadius: [3,3,0,0] },
+        barMaxWidth: 20
+      }
+    ]
+  }, true);
+}
+
+</script>
+</body>
+</html>
